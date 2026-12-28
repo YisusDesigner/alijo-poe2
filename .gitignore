@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+*.lock
+alijo.json
+alijo.json.bak
+.pytest_cache/
+.idea/
+.vscode/

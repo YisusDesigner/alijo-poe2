@@ -138,6 +138,20 @@ Probabilidad de impacto crítico de los hechizos aumentada un 28(27-33)%
 """
 
 
+
+SPANISH_ELIXIR = """Clase de objeto: Objetos de misiones
+Rareza: Misión
+Elixir de veneno de claridad
+--------
+Otorga velocidad de regeneración de maná aumentada un 25%
+--------
+El hedor es tan terrible que hasta
+un guerrero veterano se desmayaría.
+--------
+Haz clic derecho para beber el Elixir de veneno.
+"""
+
+
 class ParserTests(unittest.TestCase):
     def test_rare_staff(self):
         p = parse_item(RARE_STAFF)
@@ -241,6 +255,38 @@ class ParserTests(unittest.TestCase):
         self.assertNotIn("No puedes usar este objeto", " ".join(p["mods"]))
         self.assertNotIn("Varita de robo", p["mods"])
         self.assertEqual(len(p["mods"]), 7)
+
+
+    def test_spanish_elixir(self):
+        p = parse_item(SPANISH_ELIXIR)
+        self.assertIsNotNone(p)
+        self.assertEqual(p["item_class"], "Objetos de misiones")
+        self.assertEqual(p["rarity"], "Quest Item")
+        self.assertEqual(p["name"], "Elixir de veneno de claridad")
+        self.assertEqual(
+            p["mods"], ["Otorga velocidad de regeneración de maná aumentada un 25%"]
+        )
+        self.assertIn("El hedor es tan terrible", p["flavor_text"])
+        self.assertNotIn("El hedor", " ".join(p["mods"]))
+        self.assertEqual(
+            p["description"], "Haz clic derecho para beber el Elixir de veneno."
+        )
+
+    def test_spanish_description_with_shift_line(self):
+        raw = """Clase de objeto: Objetos monetarios apilables
+Rareza: Objetos monetarios
+Esquirla regia
+--------
+Tamaño de la pila: 5/10
+--------
+Una pila de 10 esquirlas se convierte en un orbe regio.
+Shift + clic para quitar de la pila.
+"""
+        p = parse_item(raw)
+        self.assertIsNotNone(p)
+        self.assertEqual(p["mods"], [])
+        self.assertIn("Una pila de 10 esquirlas", p["description"])
+        self.assertIn("Shift + clic", p["description"])
 
     def test_invalid(self):
         self.assertIsNone(parse_item("hola mundo"))

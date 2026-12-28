@@ -319,6 +319,14 @@ def item_html(item: dict[str, Any]) -> str:
     if mod_html_parts:
         blocks.append(_section_title("MODIFICADORES") + "".join(mod_html_parts))
 
+    # Texto de ambientación (no son modificadores)
+    if item.get("flavor_text"):
+        flavor = html.escape(str(item["flavor_text"])).replace("\n", "<br>")
+        blocks.append(
+            f'<div style="color:{COLORS["muted"]}; font-size:9pt; '
+            f'font-style:italic;">{flavor}</div>'
+        )
+
     # Descripción (monedas, runas, cartas...)
     if item.get("description"):
         desc = html.escape(str(item["description"])).replace("\n", "<br>")

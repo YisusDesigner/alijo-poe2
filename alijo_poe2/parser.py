@@ -128,7 +128,15 @@ for _canon, _names in {
     ),
     "Gem": ("gem", "gema"),
     "Divination Card": ("divination card", "carta de adivinacion", "carta adivinacion"),
-    "Quest Item": ("quest item", "objeto de mision", "objeto de misiones"),
+    "Quest Item": (
+        "quest item",
+        "mision",
+        "misiones",
+        "objeto de mision",
+        "objeto de misiones",
+        "objetos de mision",
+        "objetos de misiones",
+    ),
 }.items():
     for _n in _names:
         RARITY_ALIASES[_norm(_n)] = _canon
@@ -333,6 +341,64 @@ def _parse_stack(value: str) -> tuple[int | None, int | None]:
 def _is_description_start(line: str) -> bool:
     n = _norm(line)
     return any(n.startswith(p) for p in DESCRIPTION_PREFIXES)
+
+
+def _looks_like_type_line(line: str, name: str, base_type: str) -> bool:
+    """Determina si una línea suelta es el tipo/base y no un modificador."""
+    raw = line.strip()
+    if not raw or ":" in raw or _is_flag_line(raw) or _is_warning_line(raw):
+        return False
+    norm = _norm(raw)
+    if norm in (_norm(name), _norm(base_type)):
+        return True
+    if any(ch.isdigit() for ch in raw) or "%" in raw:
+        return False
+    if raw.endswith((".", "!", "?", "…")):
+        return False
+    words = raw.split()
+    if len(words) > 4 or len(raw) > 40:
+        return False
+    first = _norm(words[0])
+    if first in {
+        "otorga",
+        "concede",
+        "gana",
+        "ganas",
+        "anade",
+        "agrega",
+        "aumenta",
+        "incrementa",
+        "reduce",
+        "disminuye",
+        "tiene",
+        "haz",
+        "coloca",
+        "elimina",
+        "grants",
+        "gains",
+        "adds",
+        "increases",
+        "reduces",
+        "has",
+        "cannot",
+    }:
+        return False
+    return True
+
+
+def _looks_like_flavor_text(lines: list[str]) -> bool:
+    """Detecta texto de ambientación (sin números ni claves) de un objeto."""
+    if not lines:
+        return False
+    for line in lines:
+        stripped = line.strip()
+        if not stripped:
+            continue
+        if ":" in stripped or "%" in stripped or any(ch.isdigit() for ch in stripped):
+            return False
+        if _is_flag_line(stripped) or _is_warning_line(stripped):
+            return False
+    return any(l.strip().endswith((".", "!", "?", "…")) for l in lines)
 
 
 HEADING_NAMES = {
@@ -663,6 +729,7 @@ def parse_item(raw: str) -> dict[str, Any] | None:
     flags: list[str] = []
     note: str | None = None
     description_lines: list[str] = []
+    flavor_lines: list[str] = []
     type_line: str | None = None
     current_group: dict[str, Any] | None = None
     seen_item_level = item_level is not None
@@ -841,8 +908,15 @@ def parse_item(raw: str) -> dict[str, Any] | None:
             continue
 
         # Descripción (monedas, runas, cartas, gemas...)
-        if _is_description_start(first):
+        if _is_description_start(first) or any(
+            _is_description_start(line) for line in sec_lines[1:]
+        ):
             description_lines.extend(sec_lines)
+            continue
+
+        # Texto de ambientación (no es un modificador)
+        if _looks_like_flavor_text(sec_lines):
+            flavor_lines.extend(sec_lines)
             continue
 
         # Línea de tipo/base seguida de propiedades o mods (armas, runas, gemas...)
@@ -850,11 +924,7 @@ def parse_item(raw: str) -> dict[str, Any] | None:
             not in_mods
             and type_line is None
             and not seen_item_level
-            and ":" not in first
-            and first
-            and not first[0].isdigit()
-            and not first.endswith(".")
-            and len(first) <= 60
+            and _looks_like_type_line(first, name, base_type)
         ):
             type_line = first
             for line in sec_lines[1:]:
@@ -957,5 +1027,6 @@ def parse_item(raw: str) -> dict[str, Any] | None:
         "unidentified": "Unidentified" in flags,
         "note": note,
         "description": "\n".join(description_lines) if description_lines else None,
+        "flavor_text": "\n".join(flavor_lines) if flavor_lines else None,
         "mods_text": "\n".join(mods),
     }
